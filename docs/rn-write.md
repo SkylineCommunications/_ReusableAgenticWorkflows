@@ -21,7 +21,9 @@ gh extension install github/gh-aw
 
 ### 2. Copy the workflow file
 
-Copy [`workflows/rn-write.md`](../workflows/rn-write.md) into the `.github/workflows/` folder of the target repository. This is the only file that needs to be present in the repository — the agent instructions are loaded at runtime from this central `_ReusableAgenticWorkflows` repository (see [How the agent is loaded](#how-the-agent-is-loaded)).
+Copy [`workflows/rn-write.md`](../workflows/rn-write.md) into the `.github/workflows/` folder of the target repository. The agent instructions are loaded at runtime from this central `_ReusableAgenticWorkflows` repository (see [How the agent is loaded](#how-the-agent-is-loaded)).
+
+If the workflow was installed previously, replace its existing Markdown file with this version and recompile it once as described below.
 
 ### 3. Compile the workflow
 
@@ -31,7 +33,7 @@ Run the following command from inside the target repository:
 gh aw compile .github/workflows/rn-write.md
 ```
 
-This generates the final `.github/workflows/rn-write.yml` GitHub Actions file that GitHub actually executes. Re-run this command whenever `rn-write.md` is updated.
+This generates `.github/workflows/rn-write.lock.yml`, the GitHub Actions workflow. Commit both files. Re-run this command whenever `rn-write.md` is updated.
 
 ### 4. Enable organization-billed Copilot requests
 
@@ -60,13 +62,16 @@ Or via **GitHub → Repository → Issues → Labels → New label**.
 
 ## How the agent is loaded
 
-The workflow file (`rn-write.md`) does not embed the agent instructions directly. Instead, it imports them at runtime via:
+The workflow uses the sandboxed web-fetch tool to read
+[`agents/rn-write.agent.md`](../agents/rn-write.agent.md) from this repository's
+`main` branch on each run. Agent instruction updates therefore do not require
+consumer repositories to recompile or redeploy. Changes to the workflow file
+itself still require consumers to update and recompile it.
 
-```
-{{#runtime-import https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/agents/rn-write.agent.md}}
-```
-
-This means any update to [`agents/rn-write.agent.md`](../agents/rn-write.agent.md) in this central repository is automatically picked up by **all** repositories running the workflow — no redeployment or recompilation required. Changes to agent behavior (writing style, output format, activation logic) can be rolled out org-wide by updating a single file.
+The workflow explicitly permits access to `raw.githubusercontent.com`. If the
+instructions cannot be retrieved in full, the agent is instructed to report
+missing data and stop without posting release notes or changing labels. Check
+the workflow run logs for the error before retrying.
 
 ## Configuration reference
 
@@ -81,7 +86,7 @@ This means any update to [`agents/rn-write.agent.md`](../agents/rn-write.agent.m
 
 | Permission      | Level   | Purpose                                           |
 |-----------------|---------|---------------------------------------------------|
-| `contents`      | `read`  | Required by the engine (no checkout performed)    |
+| `contents`      | `read`  | Read workflow files during activation; no source checkout in the agent job |
 | `issues`        | `read`  | Read linked issues for context                    |
 | `pull-requests` | `read`  | Read PR diff and metadata                         |
 | `copilot-requests` | `write` | Bill Copilot CLI requests to the organization     |
@@ -103,7 +108,7 @@ The workflow fires on the `closed` event. It first checks for an existing `## �
 **3. Adding the `rn-request` label to an already-merged PR**
 Adding `rn-request` to a PR that has already been merged and closed triggers the workflow and (re)generates the release note. This is useful for backfilling release notes or forcing a regeneration when the original output needs replacing.
 
-> ⚠️ **Adding `rn-request` to an open PR does not trigger the workflow.** The activation guard requires `merged == true` — a PR that is still open does not satisfy this condition and the workflow will call `noop` immediately without generating anything.
+> ⚠️ **Adding `rn-request` to an open PR does not generate a release note.** The activation guard requires `merged == true`.
 
 Bot PRs (`dependabot[bot]`, `github-actions[bot]`) are skipped automatically.
 
@@ -167,4 +172,4 @@ The `## 📋 Release Note` heading is what the publish workflow uses to locate t
 ## Human in the Loop
 
 - **Accuracy** — the release note is AI-generated. Always review the comment before applying `rn-publish`. Edit the comment directly on GitHub if corrections are needed.
-- **Unmerged closures** — the workflow fires on all `closed` events; the agent checks the `merged` state first and calls `noop` immediately if the PR was not merged, so no comment or label is applied in those cases.
+- **Unmerged closures** — the activation guard skips PRs that were closed without merging, so no comment or label is applied.

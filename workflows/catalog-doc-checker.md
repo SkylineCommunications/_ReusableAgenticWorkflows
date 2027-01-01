@@ -16,7 +16,14 @@ permissions:
   issues: read
   copilot-requests: write
 
-network: defaults
+network:
+  allowed:
+    - defaults
+    - raw.githubusercontent.com
+
+env:
+  CATALOG_EVENT_ACTION: ${{ github.event.action }}
+  CATALOG_CHECK_LABEL_ADDED: ${{ github.event.label.name == 'catalog-doc-check' }}
 
 checkout:
   sparse-checkout: |
@@ -40,6 +47,8 @@ safe-outputs:
     max: 1
 
 tools:
+  bash: false
+  cli-proxy: false
   web-fetch:
   github:
     toolsets: [issues]
@@ -50,8 +59,19 @@ timeout-minutes: 10
 
 # Catalog Documentation Checker
 
-{{#runtime-import SkylineCommunications/_ReusableAgenticWorkflows/agents/shared/global-instructions.md}}
+The triggering event has these properties:
 
-{{#runtime-import SkylineCommunications/_ReusableAgenticWorkflows/skills/catalog-documentation-standards.md}}
+- Action: ${{ env.CATALOG_EVENT_ACTION }}
+- The added label is `catalog-doc-check`: ${{ env.CATALOG_CHECK_LABEL_ADDED }}
 
-{{#runtime-import SkylineCommunications/_ReusableAgenticWorkflows/agents/catalog-doc-check.agent.md}}
+Before taking any action, use the web-fetch tool to retrieve and read all three
+complete instruction files:
+
+- https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/agents/shared/global-instructions.md
+- https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/skills/catalog-documentation-standards.md
+- https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/agents/catalog-doc-checker.agent.md
+
+Follow those instructions for this run. Read all pages if a response is paginated.
+If any fetch fails or a file is empty or incomplete, call `report_missing_data`
+with its URL and the error, then stop without changing issues or creating a pull
+request. Do not substitute cached or guessed instructions.
