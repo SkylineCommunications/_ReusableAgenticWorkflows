@@ -16,7 +16,10 @@ permissions:
   issues: read
   copilot-requests: write
 
-network: defaults
+network:
+  allowed:
+    - defaults
+    - raw.githubusercontent.com
 
 safe-outputs:
   add-labels:
@@ -24,6 +27,8 @@ safe-outputs:
   add-comment:
 
 tools:
+  bash: false
+  cli-proxy: false
   web-fetch:
   github:
     toolsets: [issues]
@@ -34,4 +39,12 @@ timeout-minutes: 10
 
 # Issue Triage
 
-{{#runtime-import SkylineCommunications/_ReusableAgenticWorkflows/agents/issue-triage.agent.md}}
+Before taking any action, use the web-fetch tool to retrieve and read the complete
+instructions at:
+
+https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/agents/issue-triage.agent.md
+
+Follow those instructions for this run. Read all pages if the response is paginated.
+If the fetch fails or the instructions are empty or incomplete, call
+`report_missing_data` with the URL and error, then stop without changing issues.
+Do not substitute cached or guessed instructions.

@@ -29,7 +29,15 @@ permissions:
   pull-requests: read
   copilot-requests: write
 
-network: defaults
+network:
+  allowed:
+    - defaults
+    - raw.githubusercontent.com
+
+env:
+  RN_EVENT_ACTION: ${{ github.event.action }}
+  RN_PR_MERGED: ${{ github.event.pull_request.merged }}
+  RN_REQUEST_ADDED: ${{ github.event.label.name == 'rn-request' }}
 
 safe-outputs:
   add-comment:
@@ -52,4 +60,19 @@ timeout-minutes: 10
 ---
 
 # Agentic Release Notes Writer
-{{#runtime-import https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/agents/rn-write.agent.md}}
+
+The triggering pull request event has these properties:
+
+- Action: ${{ env.RN_EVENT_ACTION }}
+- Merged: ${{ env.RN_PR_MERGED }}
+- The added label is `rn-request`: ${{ env.RN_REQUEST_ADDED }}
+
+Before taking any action, use the web-fetch tool to retrieve and read the complete
+instructions at:
+
+https://raw.githubusercontent.com/SkylineCommunications/_ReusableAgenticWorkflows/main/agents/rn-write.agent.md
+
+Follow those instructions for this run. Read all pages if the response is paginated.
+If the fetch fails or the instructions are empty or incomplete, call
+`report_missing_data` with the URL and error, then stop without posting a release
+note or changing labels. Do not substitute cached or guessed instructions.
